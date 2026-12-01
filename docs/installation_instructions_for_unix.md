@@ -22,6 +22,12 @@ For Yum-based distributions, try this:
 sudo yum install libtermcap-devel ncurses-devel libevent-devel readline-devel
 ```
 
+For openSUSE systems, try this:
+
+```
+sudo zypper install ncurses-devel libevent-devel readline-devel
+```
+
 Then, to get Lua, either install it using your package manager of choice, or
  follow the instructions below.
 * Download and unpack [latest Lua ".tar.gz" file](https://www.lua.org/ftp/).
