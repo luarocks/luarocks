@@ -491,6 +491,22 @@ describe("luarocks fetch #unit", function()
             assert.falsy(fetch.get_sources(rockspec, false))
          end, finally)
       end)
+      it("refuses a source.file that escapes the destination directory", function()
+         test_env.run_in_tmp(function(tmpdir)
+            local rockspec = {
+               name = "evil",
+               version = "1.0-1",
+               source = {
+                  url = "http://localhost:8080/file/a_rock.lua",
+                  file = "../evil.lua",
+               },
+            }
+            local file, err = fetch.get_sources(rockspec, false, tmpdir)
+            assert.falsy(file)
+            assert.match("source.file", err)
+            assert.falsy(lfs.attributes(tmpdir .. "/../evil.lua"))
+         end, finally)
+      end)
    end)
 
    describe("fetch_sources #unix #git", function()

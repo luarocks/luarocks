@@ -125,4 +125,23 @@ describe("luarocks.rockspecs #unit", function()
       end
    end
 
+   for _, unsafe in ipairs({ "../evil.tar.gz", "/tmp/evil.tar.gz", "..\\evil.tar.gz" }) do
+      it("rejects an unsafe source.file: " .. unsafe, function()
+         local filename = "evil-1.0-1.rockspec"
+         local rockspec = {
+            package = "evil",
+            source = {
+               url = "http://example.com/evil.tar.gz",
+               file = unsafe,
+            },
+            build = {
+               type = "none"
+            },
+         }
+         local out, err = rockspecs.from_persisted_table(filename, rockspec, {}, true)
+         assert.is_nil(out)
+         assert.match("source.file", err)
+      end)
+   end
+
 end)

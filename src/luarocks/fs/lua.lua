@@ -951,6 +951,12 @@ end
 
 local downloader_warning = false
 
+local function is_absolute_filename(filename)
+   return filename:sub(1, 1) == "/"
+       or filename:sub(1, 1) == "\\"
+       or filename:match("^%a:") ~= nil
+end
+
 --- Download a remote file.
 -- @param url string: URL to be fetched.
 -- @param filename string or nil: this function attempts to detect the
@@ -971,7 +977,12 @@ function fs_lua.download(url, filename, cache)
    assert(type(url) == "string")
    assert(type(filename) == "string" or not filename)
 
-   filename = fs.absolute_name(filename or dir.base_name(url))
+   local requested = filename or dir.base_name(url)
+   filename = fs.absolute_name(requested)
+
+   if not is_absolute_filename(requested) and not fs.is_within(fs.current_dir(), filename) then
+      return nil, "Refusing to download outside the current directory: " .. requested
+   end
 
    -- delegate to the configured downloader so we don't have to deal with whitelists
    if os.getenv("no_proxy") then

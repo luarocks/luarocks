@@ -142,6 +142,12 @@ function rockspecs.from_persisted_table(filename: string, rockspec: Rockspec, gl
    local protocol, pathname = dir.split_url(rockspec.source.url)
    if dir.is_basic_protocol(protocol) then
       rockspec.source.file = rockspec.source.file or dir.base_name(rockspec.source.url)
+      local source_file = rockspec.source.file
+      if type(source_file) == "string" and source_file ~= ""
+         and (source_file == "." or source_file == ".."
+              or source_file:find("[/\\]") or source_file:match("^%a:")) then
+         return nil, "Invalid source.file '"..source_file.."': must be a plain filename, not a path."
+      end
    end
    rockspec.source.protocol, rockspec.source.pathname = protocol, pathname
 

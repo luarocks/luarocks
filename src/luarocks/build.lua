@@ -37,10 +37,15 @@ do
 
    local function extract_from_rockspec(files)
       for name, content in pairs(files) do
-         local fd = io.open(dir.path(fs.current_dir(), name), "w+")
+         local target = dir.path(fs.current_dir(), name)
+         if not fs.is_within(fs.current_dir(), target) then
+            return nil, "Refusing to write outside the current directory: " .. tostring(name)
+         end
+         local fd = io.open(target, "w+")
          fd:write(content)
          fd:close()
       end
+      return true
    end
 
 
@@ -62,10 +67,12 @@ do
       end
 
       if rockspec.build.extra_files then
-         extract_from_rockspec(rockspec.build.extra_files)
+         local ok, err = extract_from_rockspec(rockspec.build.extra_files)
+         if not ok then return nil, err end
       end
       if rockspec.build.patches then
-         extract_from_rockspec(rockspec.build.patches)
+         local ok, err = extract_from_rockspec(rockspec.build.patches)
+         if not ok then return nil, err end
          for patch, patchdata in util.sortedpairs(rockspec.build.patches) do
             util.printout("Applying patch " .. patch .. "...")
             local create_delete = rockspec:format_is_at_least("3.0")

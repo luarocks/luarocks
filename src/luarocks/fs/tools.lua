@@ -169,7 +169,13 @@ function tools.use_downloader(url, filename, cache)
    assert(type(url) == "string")
    assert(type(filename) == "string" or not filename)
 
-   filename = fs.absolute_name(filename or dir.base_name(url))
+   local requested = filename or dir.base_name(url)
+   filename = fs.absolute_name(requested)
+   if requested:sub(1, 1) ~= "/" and requested:sub(1, 1) ~= "\\"
+      and not requested:match("^%a:")
+      and not fs.is_within(fs.current_dir(), filename) then
+      return nil, "Refusing to download outside the current directory: " .. requested
+   end
 
    local downloader, err = fs.which_tool("downloader")
    if not downloader then
