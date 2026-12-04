@@ -438,4 +438,45 @@ describe("LuaRocks build #unit", function()
          end)
       end)
    end)
+
+   describe("build.apply_patches", function()
+      it("refuses extra_files that escape the current directory", function()
+         test_env.run_in_tmp(function(tmpdir)
+            local build = require("luarocks.build")
+            local escaped = tmpdir .. "/../luarocks-test-escape-extra-files.txt"
+            os.remove(escaped)
+            local rockspec = {
+               build = {
+                  extra_files = {
+                     ["../luarocks-test-escape-extra-files.txt"] = "should not be written",
+                  },
+               },
+            }
+            local ok, err = build.apply_patches(rockspec)
+            assert.falsy(ok)
+            assert.match("outside the current directory", err)
+            assert.falsy(lfs.attributes(escaped))
+         end, finally)
+      end)
+
+      it("refuses patches that escape the current directory", function()
+         test_env.run_in_tmp(function(tmpdir)
+            local build = require("luarocks.build")
+            local escaped = tmpdir .. "/../luarocks-test-escape-patches.txt"
+            os.remove(escaped)
+            local rockspec = {
+               build = {
+                  patches = {
+                     ["../luarocks-test-escape-patches.txt"] = "should not be written",
+                  },
+               },
+            }
+            local ok, err = build.apply_patches(rockspec)
+            assert.falsy(ok)
+            assert.match("outside the current directory", err)
+            assert.falsy(lfs.attributes(escaped))
+         end, finally)
+      end)
+   end)
+
 end)

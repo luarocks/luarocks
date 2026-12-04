@@ -184,6 +184,9 @@ function fetch.fetch_url(url: string, filename?: string, cache?: boolean, mirror
       end
       filename = filename or dir.base_name(pathname)
       local dstname = fs.absolute_name(dir.path(".", filename))
+      if filename:sub(1, 1) ~= "/" and not fs.is_within(fs.current_dir(), dstname) then
+         return nil, "Refusing to copy local file outside the current directory: "..filename
+      end
       local ok, err: boolean, string
       if fullname == dstname then
          ok = true
@@ -249,6 +252,10 @@ function fetch.fetch_url_at_temp_dir(url: string, tmpname: string, filename?: st
 
          if cachefile then
             file = dir.path(temp_dir, filename)
+            if not fs.is_within(temp_dir, file) then
+               fs.pop_dir()
+               return nil, "Refusing to copy download outside the temporary directory: "..filename
+            end
             fs.copy(cachefile, file)
          end
       end
@@ -492,6 +499,11 @@ function fetch.get_sources(rockspec: Rockspec, extract: boolean, dest_dir?: stri
    local url = rockspec.source.url
    local name = rockspec.name.."-"..rockspec.version
    local filename = rockspec.source.file
+   if filename and filename ~= ""
+      and (filename == "." or filename == ".."
+           or filename:find("[/\\]") or filename:match("^%a:")) then
+      return nil, "Invalid source.file '"..filename.."': must be a plain filename, not a path."
+   end
    local source_file, store_dir: string, string
    local ok, err, errcode: boolean, string, string
    if dest_dir then
