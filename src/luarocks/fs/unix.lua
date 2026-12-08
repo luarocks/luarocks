@@ -84,21 +84,30 @@ function unix.wrap_script(script, target, deps_mode, name, version, ...)
 
    local lpath, lcpath = path.package_paths(deps_mode)
 
+   local remove_interpreter = false
+   local base = dir.base_name(target):gsub("%..*$", "")
+   local is_luarocks_cli = base == "luarocks" or base == "luarocks-admin"
+   if is_luarocks_cli and name and version and not cfg.is_binary then
+      local lua_dir = path.deploy_lua_dir(cfg.root_dir)
+      local lib_dir = path.deploy_lib_dir(cfg.root_dir)
+      lpath = dir.path(lua_dir, "?.lua")..";"..dir.path(lua_dir, "?/init.lua")..";"..lpath
+      lcpath = dir.path(lib_dir, "?."..cfg.lib_extension)..";"..lcpath
+   end
+
    local luainit = {
       "package.path="..util.LQ(lpath..";").."..package.path",
       "package.cpath="..util.LQ(lcpath..";").."..package.cpath",
    }
 
-   local remove_interpreter = false
-   local base = dir.base_name(target):gsub("%..*$", "")
-   if base == "luarocks" or base == "luarocks-admin" then
+   if is_luarocks_cli then
       if cfg.is_binary then
          remove_interpreter = true
+      elseif not (name and version) then
+         luainit = {
+            "package.path="..util.LQ(package.path),
+            "package.cpath="..util.LQ(package.cpath),
+         }
       end
-      luainit = {
-         "package.path="..util.LQ(package.path),
-         "package.cpath="..util.LQ(package.cpath),
-      }
    end
 
    if name and version then
