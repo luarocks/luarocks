@@ -1421,6 +1421,44 @@ describe("luarocks.fs #unit", function()
          pd:close()
          assert.same("Hello World", data)
       end)
+
+      for _, command in ipairs({ "luarocks", "luarocks-admin" }) do
+         it(("uses target tree paths for the %s command"):format(command), function()
+            local probe_tree = get_tmp_path()
+            local luadir = path.deploy_lua_dir(probe_tree)
+            fs.make_dir(luadir)
+            write_file(luadir .. "/wrap_probe.lua", "return 'tree'", finally)
+            finally(function() test_env.remove_dir(probe_tree) end)
+            write_file("wrap_script", "io.write((require('wrap_probe')))", finally)
+            path.use_tree(probe_tree)
+            finally(function() path.use_tree(testing_paths.testing_tree) end)
+            local wrapper_name = fs.absolute_name(command) .. test_env.wrapper_extension
+            assert(fs.wrap_script("wrap_script", wrapper_name, "one", command, "3.13.0-1"))
+            local pd = assert(io.popen(wrapper_name))
+            local data = pd:read("*a")
+            pd:close()
+            assert.same("tree", data)
+         end)
+      end
+
+      it("uses the running module paths when wrapping the current luarocks", function()
+         path.use_tree(testing_paths.testing_tree)
+         local probe_dir = get_tmp_path()
+         fs.make_dir(probe_dir)
+         write_file(probe_dir .. "/wrap_probe2.lua", "return 'current'", finally)
+         finally(function() test_env.remove_dir(probe_dir) end)
+         write_file("wrap_script", "io.write((require('wrap_probe2')))", finally)
+         local old_path = package.path
+         package.path = probe_dir .. "/?.lua;" .. package.path
+         finally(function() package.path = old_path end)
+         local wrapper_name = fs.absolute_name("luarocks") .. test_env.wrapper_extension
+         local ok = fs.wrap_script("wrap_script", wrapper_name, "none", nil, nil)
+         assert(ok)
+         local pd = assert(io.popen(wrapper_name))
+         local data = pd:read("*a")
+         pd:close()
+         assert.same("current", data)
+      end)
    end)
 
    describe("fs.copy_binary", function()
