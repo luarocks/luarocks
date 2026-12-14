@@ -34,6 +34,7 @@ local record sysdetect
       "hpux"
       "netbsd"
       "linux"
+      "android"
       "hurd"
       "solaris"
       "aix"
@@ -226,6 +227,11 @@ local function read_elf_section_headers(fd: FILE, hdr: ElfHeader): {string: ElfS
 end
 
 local function detect_elf_system(fd: FILE, hdr: ElfHeader, sections: {string:ElfSection}): System
+   local android_ident = sections[".note.android.ident"]
+   if android_ident and android_ident.type == 1 and android_ident.namedata == "Android" then
+      return "android"
+   end
+
    local system = e_osabi[hdr.osabi]
    local endian = endians[hdr.endian]
 

@@ -56,6 +56,7 @@ local sysdetect = {}
 
 
 
+
 local function hex(s)
    return (s:gsub("$(..)", function(x)
       return string.char(tonumber(x, 16))
@@ -226,6 +227,11 @@ local function read_elf_section_headers(fd, hdr)
 end
 
 local function detect_elf_system(fd, hdr, sections)
+   local android_ident = sections[".note.android.ident"]
+   if android_ident and android_ident.type == 1 and android_ident.namedata == "Android" then
+      return "android"
+   end
+
    local system = e_osabi[hdr.osabi]
    local endian = endians[hdr.endian]
 
