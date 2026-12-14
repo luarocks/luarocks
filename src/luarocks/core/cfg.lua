@@ -38,6 +38,7 @@ local platform_order = {
    "freebsd",
    "dragonfly",
    "linux",
+   "android",
    "macosx",
    "cygwin",
    "msys",
@@ -163,6 +164,7 @@ local platform_sets = {
    netbsd = { unix = true, bsd = true, netbsd = true },
    haiku = { unix = true, haiku = true },
    linux = { unix = true, linux = true },
+   android = { unix = true, linux = true, android = true },
    mingw = { windows = true, win32 = true, mingw32 = true, mingw = true },
    msys = { unix = true, cygwin = true, msys = true },
    msys2_mingw_w64 = { windows = true, win32 = true, mingw32 = true, mingw = true, msys = true, msys2_mingw_w64 = true },
@@ -533,7 +535,11 @@ local function make_defaults(lua_version, target_cpu, platforms, home)
    end
 
    if platforms.linux then
-      defaults.arch = "linux-"..target_cpu
+      if platforms.android then
+         defaults.arch = "android-"..target_cpu
+      else
+         defaults.arch = "linux-"..target_cpu
+      end
 
       local gcc_arch = util.popen_read("gcc -print-multiarch 2>/dev/null")
       if gcc_arch and gcc_arch ~= "" then
