@@ -69,18 +69,24 @@ function fetch.fetch_caching(url, mirroring)
    end
 
    if not lock then
-      cfg.local_cache = fs.make_temp_dir("local_cache")
-      if not cfg.local_cache then
+      local temp_cache = fs.make_temp_dir("local_cache")
+      if not temp_cache then
          return nil, "Failed creating temporary local_cache directory"
       end
-      cache_dir = dir.path(cfg.local_cache, name)
+      cache_dir = dir.path(temp_cache, name)
       ok = fs.make_dir(cache_dir)
       if not ok then
+         fs.delete(temp_cache)
          return nil, "Failed creating temporary cache directory " .. cache_dir
       end
       cachefile = dir.path(cache_dir, filename)
       checkfile = cachefile .. ".check"
       lock = fs.lock_access(cache_dir)
+      if lock then
+         cfg.local_cache = temp_cache
+      else
+         fs.delete(temp_cache)
+      end
    end
 
    if not lock then
