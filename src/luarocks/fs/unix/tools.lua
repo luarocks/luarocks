@@ -353,6 +353,7 @@ function tools.lock_access(dirname, force)
       setmetatable(lock, lock_mt)
       return lock
    else
+      os.remove(tempfile)
       return nil, "File exists" -- same message as luafilesystem
    end
 end

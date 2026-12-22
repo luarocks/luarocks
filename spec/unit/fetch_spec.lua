@@ -67,6 +67,47 @@ describe("luarocks fetch #unit", function()
    end)
 
 
+   describe("fetch.fetch_caching", function()
+      it("cleans the fallback cache and leaves the configured cache intact if locking fails", function()
+         local saved_cache, saved_exists = cfg.local_cache, fs.exists
+         local saved_make_dir, saved_temp_dir = fs.make_dir, fs.make_temp_dir
+         local saved_lock, saved_delete = fs.lock_access, fs.delete
+         local active = {}
+         local count = 0
+         finally(function()
+            cfg.local_cache, fs.exists = saved_cache, saved_exists
+            fs.make_dir, fs.make_temp_dir = saved_make_dir, saved_temp_dir
+            fs.lock_access, fs.delete = saved_lock, saved_delete
+         end)
+         fs.exists = function(pathname)
+            return pathname == saved_cache
+         end
+         fs.make_dir = function()
+            return true
+         end
+         fs.make_temp_dir = function()
+            count = count + 1
+            local pathname = P("/mock/cache" .. count)
+            active[pathname] = true
+            return pathname
+         end
+         fs.lock_access = function()
+            return nil, "File exists"
+         end
+         fs.delete = function(pathname)
+            active[pathname] = nil
+         end
+         for _ = 1, 20 do
+            local file, err = fetch.fetch_caching("https://test.invalid/manifest")
+            assert.is_nil(file)
+            assert.same("Failed locking cache directory", err)
+            assert.same(saved_cache, cfg.local_cache)
+            assert.is_nil(next(active))
+         end
+         assert.same(20, count)
+      end)
+   end)
+
    describe("fetch.fetch_url", function()
 
       it("fetches the url argument and returns the absolute path of the fetched file", function()

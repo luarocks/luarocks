@@ -74,6 +74,32 @@ describe("luarocks.fs #unit", function()
       runner.save_stats()
    end)
 
+   if not is_win then
+      it("does not leave a temporary lock file when the hard link fails", function()
+         test_env.run_in_tmp(function(tmpdir)
+            local tools = require("luarocks.fs.unix.tools")
+            local execute = fs.execute
+            finally(function()
+               fs.execute = execute
+            end)
+            fs.execute = function(command, ...)
+               if command == cfg.variables.LN then
+                  return false
+               end
+               return execute(command, ...)
+            end
+            for _ = 1, 20 do
+               local lock, err = tools.lock_access(tmpdir)
+               assert.is_nil(lock)
+               assert.same("File exists", err)
+            end
+            for name in lfs.dir(tmpdir) do
+               assert.is_nil(name:match("^%.lock%.tmp%."))
+            end
+         end, finally)
+      end)
+   end
+
    describe("fs.Q", function()
       it("simple argument", function()
          assert.are.same(is_win and '"foo"' or "'foo'", fs.Q("foo"))
