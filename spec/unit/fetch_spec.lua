@@ -7,6 +7,7 @@ local fs = require("luarocks.fs")
 local dir = require("luarocks.dir")
 local path = require("luarocks.path")
 local rockspecs = require("luarocks.rockspecs")
+local signing = require("luarocks.signing")
 local lfs = require("lfs")
 local get_tmp_path = test_env.get_tmp_path
 local testing_paths = test_env.testing_paths
@@ -374,6 +375,11 @@ describe("luarocks fetch #unit", function()
    end)
 
    describe("fetch.load_rockspec", function()
+      local verify_signature = signing.verify_signature
+
+      after_each(function()
+         signing.verify_signature = verify_signature
+      end)
 
       it("returns a table containing the requested rockspec by downloading it into a temporary directory", function()
          test_env.run_in_tmp(function()
@@ -414,6 +420,25 @@ describe("luarocks fetch #unit", function()
 
       it("returns false if the given filename is not a valid rockspec name", function()
          assert.falsy(fetch.load_rockspec("http://localhost:8080/file/a_rock.lua"))
+      end)
+
+      it("when verifying, returns the rockspec only if its signature is valid", function()
+         test_env.run_in_tmp(function(tmpdir)
+            path.use_tree(testing_paths.testing_tree)
+            local filename = tmpdir .. "/a_rock-1.0-1.rockspec"
+            test_env.copy(testing_paths.fixtures_dir .. "/a_rock-1.0-1.rockspec", filename)
+            write_file(filename .. ".asc", "")
+
+            signing.verify_signature = function() return true end
+            local rockspec, err = fetch.load_rockspec(filename, nil, true)
+            assert(rockspec, err)
+            assert.same("a_rock", rockspec.name)
+
+            signing.verify_signature = function() return nil, "bad signature" end
+            rockspec, err = fetch.load_rockspec(filename, nil, true)
+            assert.is_nil(rockspec)
+            assert.same("Failed signature verification: bad signature", err)
+         end, finally)
       end)
    end)
 

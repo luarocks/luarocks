@@ -470,7 +470,7 @@ function fetch.load_rockspec(url: string, location?: string, verify?: boolean): 
 
    if verify then
       local _, errfetch = fetch_and_verify_signature_for(url, filename, tmpname)
-      if err then
+      if errfetch then
          return nil, errfetch
       end
    end
