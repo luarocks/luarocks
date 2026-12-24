@@ -101,7 +101,13 @@ local function read_header_block(block: string): Header, string
    header.gname = nullterm(block:sub(298,329))
    header.devmajor = octal_to_number(nullterm(block:sub(330,337)))
    header.devminor = octal_to_number(nullterm(block:sub(338,345)))
-   header.prefix = block:sub(346,500)
+   header.prefix = nullterm(block:sub(346,500))
+
+   -- POSIX ustar splits long paths into prefix and name.
+   -- Old GNU archives ("ustar ") use those bytes for other data.
+   if header.magic == "ustar\0" and header.prefix ~= "" then
+      header.name = header.prefix .. "/" .. header.name
+   end
 
    -- if header.magic ~= "ustar " and header.magic ~= "ustar\0" then
    --    return false, ("Invalid header magic %6x"):format(bestring_to_number(header.magic))
