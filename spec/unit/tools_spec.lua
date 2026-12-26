@@ -286,7 +286,8 @@ describe("luarocks.tools.tar", function()
 
    -- Build the 512-byte header block of a POSIX tar entry (regular file).
    -- The checksum is not verified for regular files by tar.untar.
-   local function make_tar_entry(name, data)
+   local function make_tar_entry(name, data, prefix, magic)
+      prefix = prefix or ""
       local header = name:sub(1, 100)
          .. string.rep("\0", 100 - math.min(100, #name))
          .. ("%07o\0"):format(0644)
@@ -297,9 +298,10 @@ describe("luarocks.tools.tar", function()
          .. string.rep(" ", 8)   -- checksum (unused for typeflag "0")
          .. "0"                  -- typeflag: regular file
          .. string.rep("\0", 100) -- linkname
-         .. "ustar\0"           -- magic
-         .. "00"                -- version
-         .. string.rep("\0", 512 - 265)
+         .. (magic or "ustar\0" .. "00") -- magic and version
+         .. string.rep("\0", 80)  -- uname, gname, devmajor, devminor
+         .. prefix
+         .. string.rep("\0", 167 - #prefix)
       return header .. data .. string.rep("\0", (512 - #data % 512) % 512)
    end
 
@@ -318,6 +320,26 @@ describe("luarocks.tools.tar", function()
       it("extracts a valid archive", function()
          write_file("valid.tar", make_tar_entry("file1.txt", "content1"), finally)
          local ok, err = tar.untar("valid.tar", ".")
+         assert.truthy(ok, err)
+         local fd = assert(io.open("file1.txt", "r"))
+         assert.same("content1", fd:read("*a"))
+         fd:close()
+      end)
+
+      it("extracts files with long paths stored in the ustar prefix field", function()
+         write_file("prefix.tar", make_tar_entry("file1.txt", "content1", "proj-1.0/src"), finally)
+         local ok, err = tar.untar("prefix.tar", ".")
+         assert.truthy(ok, err)
+         assert.falsy(io.open("file1.txt", "r"))
+         local fd = assert(io.open("proj-1.0/src/file1.txt", "r"))
+         assert.same("content1", fd:read("*a"))
+         fd:close()
+      end)
+
+      it("ignores the prefix field in old GNU archives", function()
+         -- old GNU headers store atime and ctime there
+         write_file("gnu.tar", make_tar_entry("file1.txt", "content1", "15131261561\00015131261561\0", "ustar  \0"), finally)
+         local ok, err = tar.untar("gnu.tar", ".")
          assert.truthy(ok, err)
          local fd = assert(io.open("file1.txt", "r"))
          assert.same("content1", fd:read("*a"))
