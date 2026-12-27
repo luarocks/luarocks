@@ -532,20 +532,16 @@ function fetch.find_rockspec_source_dir(rockspec: Rockspec, store_dir: string): 
 
    if rockspec.source.dir and fs.exists(rockspec.source.dir) then
       ok, err = true, nil
-   elseif rockspec.source.file and rockspec.source.dir then
+   elseif rockspec.source.file and rockspec.source.dir_set then
       ok, err = nil, "Directory "..rockspec.source.dir.." not found inside archive "..rockspec.source.file
    elseif not rockspec.source.dir_set then -- and rockspec:format_is_at_least("3.0") then
 
       local name = dir.base_name(rockspec.source.file or rockspec.source.url or "")
 
-      if name:match("%.lua$") or name:match("%.c$") then
-         if fs.is_file(name) then
-            rockspec.source.dir = "."
-            ok, err = true, nil
-         end
-      end
-
-      if not rockspec.source.dir then
+      if (name:match("%.lua$") or name:match("%.c$")) and fs.is_file(name) then
+         rockspec.source.dir = "."
+         ok, err = true, nil
+      else
          for file in fs.dir() do
             file_count = file_count + 1
             if fs.is_dir(file) then

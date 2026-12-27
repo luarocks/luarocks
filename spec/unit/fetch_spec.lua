@@ -417,6 +417,42 @@ describe("luarocks fetch #unit", function()
       end)
    end)
 
+   describe("fetch.find_rockspec_source_dir", function()
+
+      it("infers the archive directory when the default module directory is missing", function()
+         test_env.run_in_tmp(function(tmpdir)
+            assert(lfs.mkdir(tmpdir .. "/archive-root"))
+            local rockspec = assert(rockspecs.from_persisted_table("example-1.0-1.rockspec", {
+               rockspec_format = "3.0",
+               package = "example",
+               version = "1.0-1",
+               source = { url = "file:///example.zip", file = "example.zip", module = "default-directory" },
+               build = { type = "builtin" },
+            }))
+
+            assert(fetch.find_rockspec_source_dir(rockspec, tmpdir))
+            assert.same("archive-root", rockspec.source.dir)
+         end, finally)
+      end)
+
+      it("reports a missing directory explicitly set in the rockspec", function()
+         test_env.run_in_tmp(function(tmpdir)
+            assert(lfs.mkdir(tmpdir .. "/archive-root"))
+            local rockspec = assert(rockspecs.from_persisted_table("example-1.0-1.rockspec", {
+               rockspec_format = "3.0",
+               package = "example",
+               version = "1.0-1",
+               source = { url = "file:///example.zip", file = "example.zip", dir = "specified-directory" },
+               build = { type = "builtin" },
+            }))
+
+            local ok, err = fetch.find_rockspec_source_dir(rockspec, tmpdir)
+            assert.falsy(ok)
+            assert.same("Directory specified-directory not found inside archive example.zip", err)
+         end, finally)
+      end)
+   end)
+
    describe("fetch.get_sources", function()
 
       it("downloads the sources for building a rock and returns the resulting source filename and its parent directory", function()
