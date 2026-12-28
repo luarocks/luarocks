@@ -1024,7 +1024,7 @@ end
 if not exec(S[[XCOPY /S src\luarocks\*.* "$LUADIR\luarocks" >NUL]]) then
 	die()
 end
-if not exec(S[[XCOPY vendor\*.* "$LUADIR\luarocks" >NUL]]) then
+if not exec(S[[XCOPY vendor\*.* "$LUADIR" >NUL]]) then
 	die()
 end
 if vars.LUA_VERSION == "5.1" or vars.LUA_VERSION == "5.2" then
