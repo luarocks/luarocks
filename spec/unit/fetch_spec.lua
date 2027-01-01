@@ -149,6 +149,41 @@ describe("luarocks fetch #unit", function()
          end, finally)
       end)
 
+      it("reuses rocks server credentials for source URLs on the same origin", function()
+         local saved_servers, saved_download = cfg.rocks_servers, fs.download
+         local downloaded_url
+         finally(function()
+            cfg.rocks_servers, fs.download = saved_servers, saved_download
+         end)
+         cfg.rocks_servers = { "https://user:token@example.com/private/rocks" }
+         fs.download = function(url)
+            downloaded_url = url
+            return "downloaded"
+         end
+         local file = fetch.fetch_url("https://example.com/sources/project.tar.gz", "project.tar.gz")
+         assert.same("downloaded", file)
+         assert.same("https://user:token@example.com/sources/project.tar.gz", downloaded_url)
+      end)
+
+      it("does not reuse rocks server credentials across scheme, host, or port", function()
+         local saved_servers, saved_download = cfg.rocks_servers, fs.download
+         local downloaded_url
+         finally(function()
+            cfg.rocks_servers, fs.download = saved_servers, saved_download
+         end)
+         cfg.rocks_servers = { "https://user:token@example.com/private/rocks" }
+         fs.download = function(url)
+            downloaded_url = url
+            return "downloaded"
+         end
+         fetch.fetch_url("http://example.com/sources/project.tar.gz", "project.tar.gz")
+         assert.same("http://example.com/sources/project.tar.gz", downloaded_url)
+         fetch.fetch_url("https://example.com:8443/sources/project.tar.gz", "project.tar.gz")
+         assert.same("https://example.com:8443/sources/project.tar.gz", downloaded_url)
+         fetch.fetch_url("https://other.example.com/sources/project.tar.gz", "project.tar.gz")
+         assert.same("https://other.example.com/sources/project.tar.gz", downloaded_url)
+      end)
+
       it("returns false and does nothing if the url argument is invalid", function()
          assert.falsy(fetch.fetch_url("invalid://url", "file"))
       end)
