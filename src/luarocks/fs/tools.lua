@@ -179,6 +179,10 @@ function tools.use_downloader(url, filename, cache)
    local ok = false
    if downloader == "wget" then
       local wget_cmd = vars.WGET.." "..vars.WGETNOCERTFLAG.." --no-cache --user-agent=\""..cfg.user_agent.." via wget\" --quiet "
+      if url:match("^[%w%+%-%.]+://[^/]*@") then
+         -- Refuse redirects for credential-bearing URLs to prevent credential leakage.
+         wget_cmd = wget_cmd .. "--max-redirect=0 "
+      end
       if cfg.connection_timeout and cfg.connection_timeout > 0 then
         wget_cmd = wget_cmd .. "--timeout="..tostring(cfg.connection_timeout).." --tries=1 "
       end
@@ -196,6 +200,10 @@ function tools.use_downloader(url, filename, cache)
       end
    elseif downloader == "curl" then
       local curl_cmd = vars.CURL.." "..vars.CURLNOCERTFLAG.." -f -L --user-agent \""..cfg.user_agent.." via curl\" "
+      if url:match("^[%w%+%-%.]+://[^/]*@") then
+         -- Refuse redirects for credential-bearing URLs to prevent credential leakage.
+         curl_cmd = curl_cmd .. "--max-redirs 0 "
+      end
       if cfg.connection_timeout and cfg.connection_timeout > 0 then
         curl_cmd = curl_cmd .. "--connect-timeout "..tostring(cfg.connection_timeout).." "
       end

@@ -109,6 +109,43 @@ local function ensure_trailing_slash(url)
    return (url:gsub("/*$", "/"))
 end
 
+local function url_with_server_credentials(url, servers)
+   local function origin(value)
+      local scheme, authority, rest = value:match("^([%w%+%-%.]+)://([^/%?#]*)(.*)$")
+      if not scheme or authority == "" then return end
+      local userinfo, hostport = authority:match("^(.-)@(.*)$")
+      if not hostport then hostport = authority end
+      local host, port
+      if hostport:sub(1, 1) == "[" then
+         host, port = hostport:match("^(%b[]):?(%d*)$")
+      else
+         host, port = hostport:match("^([^:]+):?(%d*)$")
+      end
+      if not host then return end
+      scheme, host = scheme:lower(), host:lower()
+      if port == "" then port = scheme == "https" and "443" or scheme == "http" and "80" or "" end
+      return scheme, host, port, userinfo
+   end
+
+   local scheme, host, port = origin(url)
+   if not scheme then return url end
+   for _, item in ipairs(servers) do
+      local entries = type(item) == "table" and item or { item }
+      for _, server in ipairs(entries) do
+         if type(server) == "string" then
+            local ss, sh, sp, credentials = origin(server)
+            if credentials and credentials ~= "" and scheme == ss and host == sh and port == sp then
+               local _, authority, rest = url:match("^([%w%+%-%.]+)://([^/%?#]*)(.*)$")
+               local _, hostport = authority:match("^(.-)@(.*)$")
+               hostport = hostport or authority
+               return scheme .. "://" .. credentials .. "@" .. hostport .. rest
+            end
+         end
+      end
+   end
+   return url
+end
+
 local function is_url_relative_to_rocks_servers(url, servers)
    for _, item in ipairs(servers) do
       if type(item) == "table" then
@@ -198,6 +235,7 @@ function fetch.fetch_url(url, filename, cache, mirroring)
    elseif dir.is_basic_protocol(protocol) then
       local name, err, err_code, from_cache
       if mirroring ~= "no_mirror" then
+         url = url_with_server_credentials(url, cfg.rocks_servers)
          name, err, err_code, from_cache = download_with_mirrors(url, filename, cache, cfg.rocks_servers)
       else
          name, err, err_code, from_cache = fs.download(url, filename, cache)
